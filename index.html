@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="./resources/ol.css">
+        <link rel="stylesheet" href="resources/fontawesome-all.min.css">
+        <link rel="stylesheet" type="text/css" href="resources/horsey.min.css">
+        <link rel="stylesheet" type="text/css" href="resources/ol-search-layer.min.css">
+        <link href="resources/photon-geocoder-autocomplete.min.css" rel="stylesheet">
+        <link rel="stylesheet" href="./resources/ol-layerswitcher.css">
+        <link rel="stylesheet" href="./resources/qgis2web.css">
+        <link rel="stylesheet" href="./styles/custom.css">
+        <script>
+            window.tailwind = window.tailwind || {};
+            window.tailwind.config = {
+                corePlugins: {
+                    preflight: false
+                }
+            };
+        </script>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <style>
+        html, body {
+            background-color: #ffffff;
+        }
+        .ol-control > * {
+            background-color: #f8f8f8!important;
+            color: #444444!important;
+            border-radius: 0px;
+        }
+        .ol-attribution a, .gcd-gl-input::placeholder, .search-layer-input-search::placeholder {
+            color: #444444!important;
+        }
+        .search-layer-input-search {
+            background-color: #f8f8f8!important;
+        }
+        .ol-control > *:focus, .ol-control >*:hover {
+            background-color: rgba(248, 248, 248, 0.7)!important;
+        } 
+        .ol-control {
+            background-color: rgba(255,255,255,.4) !important;
+            padding: 2px !important;
+        } 
+        </style>
+
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title>WebGIS Persebaran Rumah Sakit di Kota Pekanbaru</title>
+    </head>
+    <body>
+        <div class="webgis-loader" id="webgis-loader" role="status" aria-live="polite">
+            <div class="webgis-loader-card">
+                <span class="webgis-loader-mark" aria-hidden="true">
+                    <span class="webgis-icon" data-icon="map-pin"></span>
+                </span>
+                <strong>WebGIS Rumah Sakit Pekanbaru</strong>
+                <span>Menyiapkan peta interaktif</span>
+                <div class="webgis-loader-track" aria-hidden="true">
+                    <div class="webgis-loader-bar"></div>
+                </div>
+            </div>
+        </div>
+        <div id="map">
+            <div id="popup" class="ol-popup">
+                <a href="#" id="popup-closer" class="ol-popup-closer"></a>
+                <div id="popup-content"></div>
+            </div>
+        </div>
+        <div id="webgis-ui" class="webgis-shell" aria-label="WebGIS dashboard interface">
+            <canvas id="webgis-ambient" class="webgis-ambient" aria-hidden="true"></canvas>
+            <header class="webgis-navbar webgis-panel">
+                <div class="webgis-brand">
+                    <span class="webgis-brand-mark" aria-hidden="true">
+                        <img src="assets/src/pekanbaru.png" alt="">
+                    </span>
+                    <div>
+                        <h1>WebGIS Persebaran Rumah Sakit di Kota Pekanbaru</h1>
+                        <p>Peta interaktif persebaran fasilitas rumah sakit di Kota Pekanbaru berbasis WebGIS.</p>
+                    </div>
+                </div>
+                <button class="webgis-nav-toggle" id="webgis-sidebar-toggle" type="button" aria-label="Buka menu dashboard" aria-controls="webgis-sidebar" aria-expanded="false">
+                    <span class="webgis-icon" data-icon="menu" aria-hidden="true"></span>
+                    <span>Menu</span>
+                </button>
+            </header>
+
+            <section class="webgis-search-panel webgis-panel" aria-label="Pencarian rumah sakit">
+                <label class="webgis-search-label" for="hospital-search">Cari rumah sakit</label>
+                <div class="webgis-search-row">
+                    <div class="webgis-search-control">
+                        <span class="webgis-icon" data-icon="search" aria-hidden="true"></span>
+                        <input id="hospital-search" type="search" placeholder="Cari nama rumah sakit atau kecamatan..." autocomplete="off" aria-controls="hospital-search-results" aria-expanded="false">
+                    </div>
+                    <label class="webgis-filter-control" for="district-filter">
+                        <span class="webgis-icon" data-icon="filter" aria-hidden="true"></span>
+                        <select id="district-filter" aria-label="Filter kecamatan">
+                            <option value="all">Semua Kecamatan</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="webgis-search-results" id="hospital-search-results" role="listbox" aria-label="Hasil pencarian rumah sakit"></div>
+                <p id="search-phase-note">Cari berdasarkan nama rumah sakit atau kecamatan, lalu pilih hasil untuk zoom ke lokasi.</p>
+            </section>
+
+            <aside class="webgis-sidebar webgis-panel is-collapsed" id="webgis-sidebar" aria-label="Dashboard informasi WebGIS" aria-hidden="true">
+                <div class="webgis-sidebar-handle" aria-hidden="true"></div>
+                <div class="webgis-sidebar-header">
+                    <span class="webgis-kicker">Dashboard WebGIS</span>
+                    <h2>Rumah Sakit Pekanbaru</h2>
+                    <p>Visualisasi sebaran fasilitas rumah sakit, batas kecamatan, sungai, dan jaringan jalan arteri dalam satu peta interaktif.</p>
+                </div>
+
+                <div class="webgis-stat-grid" aria-label="Statistik ringkas">
+                    <article class="webgis-stat-card">
+                        <span>Total Rumah Sakit</span>
+                        <strong id="stat-total-hospitals">29</strong>
+                        <small id="stat-total-hospitals-caption">Titik fasilitas terlihat</small>
+                    </article>
+                    <article class="webgis-stat-card">
+                        <span>Kecamatan</span>
+                        <strong id="stat-active-districts">15</strong>
+                        <small id="stat-active-districts-caption">Kecamatan aktif</small>
+                    </article>
+                    <article class="webgis-stat-card">
+                        <span>Layer Aktif</span>
+                        <strong id="stat-active-layers">6</strong>
+                        <small>Layer ditampilkan</small>
+                    </article>
+                </div>
+
+                <section class="webgis-accordion" data-accordion>
+                    <button class="webgis-accordion-trigger" type="button" aria-expanded="false" aria-controls="accordion-about">
+                        <span>Tentang WebGIS</span>
+                        <span class="webgis-icon" data-icon="chevron-down" aria-hidden="true"></span>
+                    </button>
+                    <div class="webgis-accordion-panel" id="accordion-about">
+                        <div class="webgis-accordion-inner">
+                            <div class="webgis-info-section">
+                                <p>Aplikasi ini membantu membaca pola persebaran rumah sakit di Kota Pekanbaru terhadap batas kecamatan dan akses jalan utama.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="webgis-accordion" data-accordion>
+                    <button class="webgis-accordion-trigger" type="button" aria-expanded="false" aria-controls="accordion-analytics">
+                        <span>Analitik Sebaran</span>
+                        <span class="webgis-icon" data-icon="chevron-down" aria-hidden="true"></span>
+                    </button>
+                    <div class="webgis-accordion-panel" id="accordion-analytics">
+                        <div class="webgis-accordion-inner">
+                            <section class="webgis-analytics-panel" id="analytics-panel" aria-label="Analitik sebaran rumah sakit">
+                                <div class="webgis-section-heading">
+                                    <h3>Ringkasan Analitik</h3>
+                                    <button class="webgis-copy-summary" id="copy-analytics-summary" type="button">Salin</button>
+                                </div>
+                                <div class="webgis-analytics-summary">
+                                    <div>
+                                        <span>Total terlihat</span>
+                                        <strong id="analytics-total-visible">29</strong>
+                                    </div>
+                                    <div>
+                                        <span>Filter aktif</span>
+                                        <strong id="analytics-active-filter">Semua</strong>
+                                    </div>
+                                </div>
+                                <div class="webgis-class-chart" aria-label="Distribusi kelas rumah sakit">
+                                    <div class="webgis-class-donut" id="class-donut" aria-hidden="true"></div>
+                                    <div class="webgis-class-list" id="class-list"></div>
+                                </div>
+                                <div class="webgis-type-badges" id="type-badges" aria-label="Distribusi jenis rumah sakit"></div>
+                                <div class="webgis-bar-chart" id="district-bar-chart" aria-label="Jumlah rumah sakit per kecamatan"></div>
+                                <p class="webgis-insight" id="analytics-insight">Memuat insight sebaran rumah sakit.</p>
+                            </section>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="webgis-accordion" data-accordion>
+                    <button class="webgis-accordion-trigger" type="button" aria-expanded="false" aria-controls="accordion-layers">
+                        <span>Layer Utama</span>
+                        <span class="webgis-icon" data-icon="chevron-down" aria-hidden="true"></span>
+                    </button>
+                    <div class="webgis-accordion-panel" id="accordion-layers">
+                        <div class="webgis-accordion-inner">
+                            <section class="webgis-layer-panel" id="webgis-layer-panel" aria-label="Kontrol layer peta">
+                                <div class="webgis-section-heading">
+                                    <h3>Kontrol Layer</h3>
+                                    <button class="webgis-reset-filter" id="reset-district-filter" type="button">Reset Filter</button>
+                                </div>
+                                <div class="webgis-layer-list" id="webgis-layer-list">
+                                    <label class="webgis-layer-item">
+                                        <span><span class="webgis-icon" data-icon="basemap" aria-hidden="true"></span> Basemap</span>
+                                        <input type="checkbox" data-layer-key="basemap" checked>
+                                    </label>
+                                    <label class="webgis-layer-item">
+                                        <span><span class="webgis-icon" data-icon="districts" aria-hidden="true"></span> Batas Kecamatan</span>
+                                        <input type="checkbox" data-layer-key="districts" checked>
+                                    </label>
+                                    <label class="webgis-layer-item">
+                                        <span><span class="webgis-icon" data-icon="hospitals" aria-hidden="true"></span> Persebaran Rumah Sakit</span>
+                                        <input type="checkbox" data-layer-key="hospitals" checked>
+                                    </label>
+                                    <label class="webgis-layer-item">
+                                        <span><span class="webgis-icon" data-icon="water" aria-hidden="true"></span> Sungai</span>
+                                        <input type="checkbox" data-layer-key="rivers" checked>
+                                    </label>
+                                    <label class="webgis-layer-item">
+                                        <span><span class="webgis-icon" data-icon="water" aria-hidden="true"></span> Danau</span>
+                                        <input type="checkbox" data-layer-key="lakes" checked>
+                                    </label>
+                                    <label class="webgis-layer-item">
+                                        <span><span class="webgis-icon" data-icon="roads" aria-hidden="true"></span> Jalan Arteri</span>
+                                        <input type="checkbox" data-layer-key="arterialRoads" checked>
+                                    </label>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="webgis-accordion" data-accordion>
+                    <button class="webgis-accordion-trigger" type="button" aria-expanded="false" aria-controls="accordion-detail">
+                        <span>Detail Rumah Sakit</span>
+                        <span class="webgis-icon" data-icon="chevron-down" aria-hidden="true"></span>
+                    </button>
+                    <div class="webgis-accordion-panel" id="accordion-detail">
+                        <div class="webgis-accordion-inner">
+                            <section class="webgis-detail-panel" id="hospital-detail-panel" aria-label="Detail rumah sakit terpilih">
+                                <div class="webgis-section-heading">
+                                    <h3>Detail Terpilih</h3>
+                                    <span id="detail-distance">Pilih titik</span>
+                                </div>
+                                <div class="webgis-detail-empty" id="detail-empty">Pilih rumah sakit dari pencarian, peta, atau RS Terdekat untuk melihat detail.</div>
+                                <div class="webgis-detail-content" id="detail-content" hidden>
+                                    <h4 id="detail-name">-</h4>
+                                    <div class="webgis-detail-badges">
+                                        <span id="detail-class">-</span>
+                                        <span id="detail-type">-</span>
+                                    </div>
+                                    <dl>
+                                        <div>
+                                            <dt>Kecamatan</dt>
+                                            <dd id="detail-district">-</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Alamat</dt>
+                                            <dd id="detail-address">-</dd>
+                                        </div>
+                                    </dl>
+                                    <div class="webgis-detail-actions">
+                                        <button id="detail-focus" type="button">Fokuskan</button>
+                                        <button id="detail-copy" type="button">Salin Nama</button>
+                                        <button id="detail-maps" type="button">Buka Google Maps</button>
+                                        <button id="detail-street-view" type="button">Street View</button>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                </section>
+            </aside>
+            <button class="webgis-sidebar-backdrop" id="webgis-sidebar-backdrop" type="button" aria-label="Tutup dashboard" hidden></button>
+
+            <section class="webgis-map-info webgis-panel" aria-label="Informasi tampilan peta">
+                <div>
+                    <span>Rumah sakit terlihat</span>
+                    <strong id="info-visible-hospitals">29</strong>
+                </div>
+                <div>
+                    <span>Kecamatan</span>
+                    <strong id="info-active-district">Semua</strong>
+                </div>
+                <div>
+                    <span>Zoom</span>
+                    <strong id="info-zoom-level">-</strong>
+                </div>
+                <div>
+                    <span>RS terdekat</span>
+                    <strong id="info-nearest-hospital">Belum dihitung</strong>
+                </div>
+            </section>
+
+            <nav class="webgis-action-stack" aria-label="Aksi peta cepat">
+                <button class="webgis-action-button" id="action-reset-view" type="button" aria-label="Reset View">
+                    <span class="webgis-icon" data-icon="reset" aria-hidden="true"></span>
+                    <span>Reset View</span>
+                </button>
+                <button class="webgis-action-button" id="action-locate-user" type="button" aria-label="Lokasi Saya">
+                    <span class="webgis-icon" data-icon="location" aria-hidden="true"></span>
+                    <span>Lokasi Saya</span>
+                </button>
+                <button class="webgis-action-button" id="action-nearest-hospital" type="button" aria-label="RS Terdekat">
+                    <span class="webgis-icon" data-icon="nearest" aria-hidden="true"></span>
+                    <span>RS Terdekat</span>
+                </button>
+                <button class="webgis-action-button" id="action-dark-mode" type="button" aria-label="Mode Gelap">
+                    <span class="webgis-icon" data-icon="moon" aria-hidden="true"></span>
+                    <span>Mode Gelap</span>
+                </button>
+                <button class="webgis-action-button" id="action-layer-panel" type="button" aria-label="Layer" aria-controls="webgis-layer-panel">
+                    <span class="webgis-icon" data-icon="layers" aria-hidden="true"></span>
+                    <span>Layer</span>
+                </button>
+            </nav>
+
+            <div class="webgis-toast-region" id="webgis-toast-region" aria-live="polite" aria-label="Notifikasi WebGIS"></div>
+        </div>
+        <script src="resources/qgis2web_expressions.js"></script>
+        <script src="./resources/functions.js"></script>
+        <script src="./resources/ol.js"></script>
+        <script src="resources/horsey.min.js"></script>
+        <script src="resources/ol-search-layer.js"></script>
+        <script src="./resources/ol-layerswitcher.js"></script>
+        <script src="resources/photon-geocoder-autocomplete.min.js"></script>
+        <script src="resources/olms.js"></script>
+        <script src="layers/BatasKecamatanPekanbaru_1.js"></script><script src="layers/Sungai_2.js"></script><script src="layers/Danau_3.js"></script><script src="layers/JaringanJalanArteri_4.js"></script><script src="layers/TitikPersebaranRumahSakit_5.js"></script>
+        <script src="styles/BatasKecamatanPekanbaru_1_style.js"></script><script src="styles/Sungai_2_style.js"></script><script src="styles/Danau_3_style.js"></script><script src="styles/JaringanJalanArteri_4_style.js"></script><script src="styles/TitikPersebaranRumahSakit_5_style.js"></script>
+        <script src="./layers/layers.js" type="text/javascript"></script> 
+        <script src="./resources/Autolinker.min.js"></script>
+        <script src="./resources/qgis2web.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+        <script src="./custom.js"></script>        
+    </body>
+</html>
